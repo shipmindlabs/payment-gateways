@@ -41,6 +41,12 @@ class RetryingProvider:
     the last attempt is returned as it is, failure included. `sleep` is
     injectable so a test can assert the waits without serving them.
 
+    A policy whose waits would not grow is refused at construction: a
+    `multiplier` below 1 and a `max_backoff` below `backoff` both shrink the
+    wait instead, and a negative multiplier produces a delay `time.sleep`
+    refuses in the middle of a payment, after an attempt was already sent. A
+    `multiplier` of exactly 1 is a constant wait and stays valid.
+
     A provider that raises instead of returning an error is not retried: the
     exception is not an answer, and it travels up untouched.
     """
@@ -59,6 +65,10 @@ class RetryingProvider:
             raise ValueError("attempts must be at least 1")
         if backoff < 0:
             raise ValueError("backoff must not be negative")
+        if multiplier < 1:
+            raise ValueError("multiplier must be at least 1")
+        if max_backoff < backoff:
+            raise ValueError("max_backoff must not be below backoff")
         self._provider = provider
         self._attempts = attempts
         self._backoff = backoff

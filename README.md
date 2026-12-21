@@ -181,7 +181,11 @@ hold = provider.hold(
   final attempt is returned as it is, failure included: a retry policy decides
   when to stop trying, not what to do instead.
 - **The wait is injectable.** `sleep` defaults to `time.sleep`; a test passes its
-  own and asserts the delays, which grow by `multiplier` up to `max_backoff`.
+  own and asserts the delays, which grow by `multiplier` up to `max_backoff`. A
+  policy that would not grow them is refused at construction: a `multiplier`
+  below 1 and a `max_backoff` below `backoff` shrink the wait instead, and a
+  negative multiplier produces a delay `time.sleep` refuses mid-payment. A
+  `multiplier` of exactly 1 is a constant wait and stays valid.
 - **A raised exception is not retried.** It is not an answer, and a provider that
   raises broke its side of the protocol; it travels up untouched.
 

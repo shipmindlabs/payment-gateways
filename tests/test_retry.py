@@ -157,6 +157,24 @@ def test_the_wait_grows_and_stops_at_the_cap() -> None:
     assert waits == pytest.approx([0.1, 0.2, 0.25])
 
 
+def test_a_cap_equal_to_the_backoff_is_waited_every_time() -> None:
+    inner = FakeProvider()
+    waits: list[float] = []
+    provider = RetryingProvider(
+        inner,
+        attempts=3,
+        backoff=0.5,
+        multiplier=1.0,
+        max_backoff=0.5,
+        sleep=waits.append,
+    )
+    for _ in range(3):
+        inner.fail_next(Operation.HOLD, NetworkError("gateway timeout"))
+
+    assert not hold(provider).ok
+    assert waits == pytest.approx([0.5, 0.5])
+
+
 def test_each_operation_resends_a_retryable_failure(sleeps: list[float]) -> None:
     inner = FakeProvider()
     provider = retrying(inner, sleeps, attempts=2)
@@ -202,3 +220,12 @@ def test_a_policy_that_cannot_try_is_refused() -> None:
         RetryingProvider(FakeProvider(), attempts=0)
     with pytest.raises(ValueError):
         RetryingProvider(FakeProvider(), backoff=-1.0)
+
+
+def test_a_policy_whose_waits_would_shrink_is_refused() -> None:
+    with pytest.raises(ValueError):
+        RetryingProvider(FakeProvider(), multiplier=0.5)
+    with pytest.raises(ValueError):
+        RetryingProvider(FakeProvider(), multiplier=-1.0)
+    with pytest.raises(ValueError):
+        RetryingProvider(FakeProvider(), backoff=1.0, max_backoff=0.5)
