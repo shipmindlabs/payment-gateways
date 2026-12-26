@@ -412,6 +412,44 @@ class PaymentProviderContract:
         assert current.status is PaymentStatus.PARTIALLY_REFUNDED
         assert current.amount == self.money("30.00")
 
+    def test_partial_refund_in_another_currency_is_refused(self) -> None:
+        provider = self.make_provider()
+        captured = self._captured(provider, held="40.00")
+        self._invalid(
+            provider.partial_refund(
+                transaction_id=captured.transaction_id,
+                amount=Money(Decimal("10.00"), self.foreign_currency),
+                idempotency_key=self.key("partial"),
+            )
+        )
+        current = self._status(provider, captured.transaction_id)
+        assert current.status is PaymentStatus.CAPTURED
+        assert current.amount == self.money("40.00")
+
+    def test_partial_refund_of_a_non_positive_amount_is_refused(self) -> None:
+        provider = self.make_provider()
+        captured = self._captured(provider, held="40.00")
+        for amount in ("0.00", "-5.00"):
+            key = self.key("partial")
+            self._invalid(
+                provider.partial_refund(
+                    transaction_id=captured.transaction_id,
+                    amount=self.money(amount),
+                    idempotency_key=key,
+                )
+            )
+            current = self._status(provider, captured.transaction_id)
+            assert current.status is PaymentStatus.CAPTURED
+            assert current.amount == self.money("40.00")
+        # The refusal returned nothing, so its key is still free.
+        refunded = provider.partial_refund(
+            transaction_id=captured.transaction_id,
+            amount=self.money("10.00"),
+            idempotency_key=key,
+        ).unwrap()
+        assert refunded.status is PaymentStatus.PARTIALLY_REFUNDED
+        assert refunded.amount == self.money("30.00")
+
     def test_partial_refund_of_an_uncaptured_hold_is_refused(self) -> None:
         provider = self.make_provider()
         held = self._held(provider)

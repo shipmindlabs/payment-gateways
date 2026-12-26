@@ -416,14 +416,15 @@ class TestFakeProvider(PaymentProviderContract):
         return FakeProvider()
 ```
 
-The suite drives the whole lifecycle, checks what each state refuses, and holds
-the provider to the idempotency rules: a repeat replays instead of charging
-again, a failure leaves its key free, a reused key is answered with a conflict
-and executes nothing. It reaches the provider only through the protocol and
-asserts with plain `assert`, so a wrapper such as `AuditedProvider` or
-`RetryingProvider` subclasses it the same way an acquirer client does. Providers
-that do not settle in EUR override the `currency` and `foreign_currency`
-attributes.
+The suite drives the whole lifecycle, checks what each state refuses, checks what
+a partial refund refuses — another currency, an amount that is not positive, more
+than is left of the capture — and holds the provider to the idempotency rules: a
+repeat replays instead of charging again, a failure leaves its key free, a reused
+key is answered with a conflict and executes nothing. It reaches the provider
+only through the protocol and asserts with plain `assert`, so a wrapper such as
+`AuditedProvider` or `RetryingProvider` subclasses it the same way an acquirer
+client does. Providers that do not settle in EUR override the `currency` and
+`foreign_currency` attributes.
 
 ## Development
 
